@@ -125,12 +125,6 @@ button,input{font:inherit}
   <h3>예정된 예약</h3>
   <ul id="list"></ul>
 
-  <h3>연결 설정</h3>
-  <form id="cfg" class="f">
-   <div class="w"><label for="cKey">비밀 키 (Code.gs 맨 위 KEY 값 · 배포 ID 아님)</label><input id="cKey" type="password" autocomplete="off" autocapitalize="off"></div>
-   <button class="b w" type="submit">저장하고 연결</button>
-  </form>
-
   <h3>회의실 이름</h3>
   <div class="row"><input id="rName" maxlength="40"><button class="b" id="rSave" type="button" style="flex:0 0 auto">저장</button></div>
  </div>
@@ -150,10 +144,9 @@ const sameDay=(a,b)=>a.toDateString()===b.toDateString();
 const dayLabel=(d,now)=>sameDay(d,now)?'':((d.getMonth()+1)+'/'+d.getDate()+'('+DAYS[d.getDay()]+') ');
 const LS='doorsign.v2',LC='doorsign.cfg';
 const DEFAULT_URL='https://script.google.com/macros/s/AKfycbyLwjOjZezg3uORtGrh9wXjt1HQHTISByeh9yJrL3SaML2e8ycA-2vdV9pzqEbq-FJr/exec';
-let items=[],room='회의실',arm=null,cfg={url:DEFAULT_URL,key:''},last=null,ok=false,busy=0,err='';
+let items=[],room='회의실',arm=null,cfg={url:DEFAULT_URL,key:'door-7f3k9q2m'},last=null,ok=false,busy=0,err='';
 
 try{const o=JSON.parse(localStorage.getItem(LS)||'{}');items=o.items||[];room=o.room||room;last=o.last?new Date(o.last):null}catch(e){}
-try{cfg.key=(JSON.parse(localStorage.getItem(LC)||'{}').key)||''}catch(e){}
 const cache=()=>{try{localStorage.setItem(LS,JSON.stringify({items:items,room:room,last:last&&last.getTime()}))}catch(e){}};
 
 /* Google Sheets (Apps Script) data layer */
@@ -172,7 +165,7 @@ async function call(body){
 function sync(){if(cfg.url&&cfg.key&&!busy)call({action:'list'}).catch(()=>{})}
 function why(e){
  const m=e&&e.message;
- return m==='key'?'비밀 키가 맞지 않아요. Code.gs 맨 위 KEY 값을 넣어 주세요.':m==='setup'?(cfg.url?'시트에서 setup 함수를 먼저 실행해 주세요.':'연결 설정을 먼저 해 주세요.'):'시트에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.';
+ return m==='key'?'비밀 키가 맞지 않아요. Code.gs의 KEY 값을 확인해 주세요.':m==='setup'?(cfg.url?'시트에서 setup 함수를 먼저 실행해 주세요.':'연결 설정을 먼저 해 주세요.'):'시트에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.';
 }
 function put(it,isNew){
  items=items.filter(i=>i.id!==it.id).concat(it);render();
@@ -237,9 +230,8 @@ function render(){
 function openSheet(){
  const now=new Date(),s=new Date(now);s.setMinutes(now.getMinutes()<30?30:60,0,0);const e=new Date(s.getTime()+3600000);
  $('#aDate').value=key(s).slice(0,10);$('#aS').value=hm(s);$('#aE').value=hm(e);
- $('#rName').value=room;$('#cKey').value=cfg.key;arm=null;
+ $('#rName').value=room;arm=null;
  $('#veil').classList.add('on');render();
- if(!cfg.key)say('먼저 아래 연결 설정에 비밀 키를 넣어 주세요.');
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(x){}
 }
 $('#sign').addEventListener('click',openSheet);
@@ -284,19 +276,11 @@ $('#list').addEventListener('click',e=>{
  if(arm===id){arm=null;del(id);say('삭제했어요.',true)}else{arm=id;render()}
 });
 $('#rSave').addEventListener('click',()=>{const n=$('#rName').value.trim();if(n){setRoom(n);say('이름을 바꿨어요.',true)}});
-$('#cfg').addEventListener('submit',e=>{
- e.preventDefault();
- cfg={url:DEFAULT_URL,key:$('#cKey').value.trim()};
- try{localStorage.setItem(LC,JSON.stringify(cfg))}catch(x){}
- say('연결하는 중…',true);
- call({action:'list'}).then(()=>{say('연결됐어요. 시트와 동기화 중이에요.',true);$('#rName').value=room}).catch(x=>say(why(x)));
-});
 
 render();
 setInterval(render,10000);
 setInterval(sync,60000);
 sync();
-if(!cfg.key)openSheet();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
 }
 </script>
