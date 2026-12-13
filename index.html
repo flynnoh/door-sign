@@ -136,6 +136,10 @@ window.onerror=function(m){var e=document.getElementById('sync');if(e)e.textCont
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+/* 한국 시간(KST, UTC+9) 고정: 휴대폰 시간대 설정과 무관.
+   skew = Google 서버 시각 - 휴대폰 시각 (서버가 now를 보내면 휴대폰 시계 오차도 보정) */
+let skew=0;
+const kst=()=>{const t=Date.now()+skew;return new Date(t+(new Date(t).getTimezoneOffset()+540)*60000)};
 const parse=s=>{const p=s.split('T'),a=p[0].split('-').map(Number),b=p[1].split(':').map(Number);return new Date(a[0],a[1]-1,a[2],b[0],b[1])};
 const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const DAYS=['일','월','화','수','목','금','토'];
@@ -157,7 +161,7 @@ async function call(body){
   const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:cfg.key},body))});
   const j=await r.json();
   if(!j.ok)throw new Error(j.error||'err');
-  items=j.items||[];room=j.room||room;if(j.labels){for(const k in j.labels)if(j.labels[k])labels[k]=j.labels[k]}last=new Date();ok=true;err='';cache();
+  if(typeof j.now==='number'){const d=j.now-Date.now();if(Math.abs(d)<864e5)skew=d}items=j.items||[];room=j.room||room;if(j.labels){for(const k in j.labels)if(j.labels[k])labels[k]=j.labels[k]}last=kst();ok=true;err='';cache();
   return j;
  }catch(e){ok=false;err=(e&&e.message)||'net';throw e}
  finally{busy--;render()}
@@ -190,7 +194,7 @@ const clash=(s,e,skip)=>items.find(i=>i.id!==skip&&i.start<e&&i.end>s);
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 function render(){
- const now=new Date(),st=state(now),b=document.body;
+ const now=kst(),st=state(now),b=document.body;
  $('#room').textContent=room;
  $('#clock').textContent=hm(now);
  $('#date').textContent=(now.getMonth()+1)+'월 '+now.getDate()+'일 '+DAYS[now.getDay()]+'요일';
@@ -228,7 +232,7 @@ function render(){
 }
 
 function openSheet(){
- const now=new Date(),s=new Date(now);s.setMinutes(now.getMinutes()<30?30:60,0,0);const e=new Date(s.getTime()+3600000);
+ const now=kst(),s=new Date(now);s.setMinutes(now.getMinutes()<30?30:60,0,0);const e=new Date(s.getTime()+3600000);
  $('#aDate').value=key(s).slice(0,10);$('#aS').value=hm(s);$('#aE').value=hm(e);
  $('#rName').value=room;arm=null;
  $('#veil').classList.add('on');render();
@@ -240,7 +244,7 @@ $('#veil').addEventListener('click',e=>{if(e.target.id==='veil')$('#veil').class
 
 $('#quick').addEventListener('click',e=>{
  const m=+e.target.dataset.m;if(!m)return;
- const now=new Date();now.setSeconds(0,0);
+ const now=kst();now.setSeconds(0,0);
  let end=new Date(now.getTime()+m*60000);
  const n=state(now).next[0];let cut=false;
  if(n&&parse(n.start)<end){end=parse(n.start);cut=true}
@@ -250,13 +254,13 @@ $('#quick').addEventListener('click',e=>{
  say(cut?'다음 예약 때문에 '+hm(end)+'까지만 잡았어요.':hm(end)+'까지 사용으로 표시했어요.',!cut);
 });
 $('#ext').addEventListener('click',()=>{
- const st=state(new Date());if(!st.cur)return;
+ const st=state(kst());if(!st.cur)return;
  const e=new Date(parse(st.cur.end).getTime()+15*60000),ek=key(e);
  if(clash(st.cur.end,ek,st.cur.id)){say('다음 예약과 겹쳐서 연장할 수 없어요.');return}
  put(Object.assign({},st.cur,{end:ek}));say(hm(e)+'까지 연장했어요.',true);
 });
 $('#end').addEventListener('click',()=>{
- const now=new Date(),st=state(now);if(!st.cur)return;
+ const now=kst(),st=state(now);if(!st.cur)return;
  if(key(now)<=st.cur.start)del(st.cur.id);else put(Object.assign({},st.cur,{end:key(now)}));
  say('회의를 종료했어요.',true);
 });
@@ -264,7 +268,7 @@ $('#add').addEventListener('submit',e=>{
  e.preventDefault();
  const d=$('#aDate').value,s=d+'T'+$('#aS').value,en=d+'T'+$('#aE').value;
  if(en<=s){say('종료 시간이 시작보다 늦어야 해요.');return}
- if(parse(en)<=new Date()){say('이미 지난 시간이에요.');return}
+ if(parse(en)<=kst()){say('이미 지난 시간이에요.');return}
  const c=clash(s,en);
  if(c){say('"'+c.title+'" ('+hm(parse(c.start))+'–'+hm(parse(c.end))+') 예약과 겹쳐요.');return}
  put({id:nid(),title:$('#aTitle').value.trim(),host:$('#aHost').value.trim(),start:s,end:en},true);
