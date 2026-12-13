@@ -25,8 +25,8 @@ button,input{font:inherit}
 <body>
 
 <style>
-#sign{height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 18px)}
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#sign{position:fixed;top:0;left:0;right:0;bottom:0;display:grid;cursor:pointer;grid-template-rows:auto 1fr auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 18px)}
+.top{display:flex;justify-content:space-between;align-items:baseline}#clock{margin-left:12px}
 #room{font-size:clamp(22px,6.5vw,34px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
 #clock{font-size:clamp(18px,5vw,26px);font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;white-space:nowrap}
 #date{font-size:14px;opacity:.75;margin-top:4px}
@@ -42,9 +42,9 @@ button,input{font:inherit}
 #next b{font-variant-numeric:tabular-nums;font-weight:700}
 #next span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #next .none{display:block;opacity:.75}
-.foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px}#sync{margin-right:10px}
 #sync{font-size:13px;opacity:.7}
-#open{min-height:44px;padding:0 18px;border:2px solid rgba(255,255,255,.85);background:transparent;color:#fff;border-radius:22px;font-weight:700;cursor:pointer}
+#open{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:2px solid rgba(255,255,255,.85);background:transparent;color:#fff;border-radius:22px;font-weight:700;cursor:pointer}
 #open:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (orientation:landscape) and (max-height:560px){
  #sign{grid-template-columns:1.3fr 1fr;grid-template-rows:auto 1fr;column-gap:32px;padding-left:calc(env(safe-area-inset-left) + 22px);padding-right:calc(env(safe-area-inset-right) + 22px)}
@@ -66,18 +66,18 @@ button,input{font:inherit}
  <section class="bot">
   <h2>다음 예약</h2>
   <ul id="next"></ul>
-  <div class="foot"><span id="sync">이 기기에 저장</span><button id="open" type="button">예약 관리</button></div>
+  <div class="foot"><span id="sync">이 기기에 저장</span><span id="open">예약 관리</span></div>
  </section>
 </main>
 
 <style>
-#veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none}
+#veil{position:fixed;top:0;left:0;right:0;bottom:0;z-index:10;background:rgba(0,0,0,.45);display:none}
 #veil.on{display:block}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--sh);color:var(--ink);border-radius:18px 18px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 24px)}
 .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .hd h2{font-size:22px;margin:0;font-weight:800}
 #sheet h3{font-size:15px;margin:22px 0 8px;color:var(--mute);font-weight:600}
-.row{display:flex;gap:8px;flex-wrap:wrap}
+.row{display:flex;flex-wrap:wrap;margin:0 -4px}.row>*{margin:0 4px}
 .row>*{flex:1 1 0}
 #sheet input{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sh2);color:var(--ink)}
 #sheet label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
@@ -127,7 +127,6 @@ button,input{font:inherit}
 
   <h3>연결 설정</h3>
   <form id="cfg" class="f">
-   <div class="w"><label for="cUrl">Apps Script 웹 앱 URL</label><input id="cUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" autocapitalize="off"></div>
    <div class="w"><label for="cKey">비밀 키 (Code.gs 맨 위 KEY 값 · 배포 ID 아님)</label><input id="cKey" type="password" autocomplete="off" autocapitalize="off"></div>
    <button class="b w" type="submit">저장하고 연결</button>
   </form>
@@ -138,6 +137,7 @@ button,input{font:inherit}
 </div>
 
 <script>
+window.onerror=function(m){var e=document.getElementById('sync');if(e)e.textContent='오류: '+m};
 {
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -153,7 +153,7 @@ const DEFAULT_URL='https://script.google.com/macros/s/AKfycbyLwjOjZezg3uORtGrh9w
 let items=[],room='회의실',arm=null,cfg={url:DEFAULT_URL,key:''},last=null,ok=false,busy=0,err='';
 
 try{const o=JSON.parse(localStorage.getItem(LS)||'{}');items=o.items||[];room=o.room||room;last=o.last?new Date(o.last):null}catch(e){}
-try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(LC)||'{}'));if(!cfg.url)cfg.url=DEFAULT_URL}catch(e){}
+try{cfg.key=(JSON.parse(localStorage.getItem(LC)||'{}').key)||''}catch(e){}
 const cache=()=>{try{localStorage.setItem(LS,JSON.stringify({items:items,room:room,last:last&&last.getTime()}))}catch(e){}};
 
 /* Google Sheets (Apps Script) data layer */
@@ -237,12 +237,12 @@ function render(){
 function openSheet(){
  const now=new Date(),s=new Date(now);s.setMinutes(now.getMinutes()<30?30:60,0,0);const e=new Date(s.getTime()+3600000);
  $('#aDate').value=key(s).slice(0,10);$('#aS').value=hm(s);$('#aE').value=hm(e);
- $('#rName').value=room;$('#cUrl').value=cfg.url;$('#cKey').value=cfg.key;arm=null;
+ $('#rName').value=room;$('#cKey').value=cfg.key;arm=null;
  $('#veil').classList.add('on');render();
  if(!cfg.key)say('먼저 아래 연결 설정에 비밀 키를 넣어 주세요.');
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(x){}
 }
-$('#open').addEventListener('click',openSheet);
+$('#sign').addEventListener('click',openSheet);
 $('#close').addEventListener('click',()=>$('#veil').classList.remove('on'));
 $('#veil').addEventListener('click',e=>{if(e.target.id==='veil')$('#veil').classList.remove('on')});
 
@@ -286,9 +286,8 @@ $('#list').addEventListener('click',e=>{
 $('#rSave').addEventListener('click',()=>{const n=$('#rName').value.trim();if(n){setRoom(n);say('이름을 바꿨어요.',true)}});
 $('#cfg').addEventListener('submit',e=>{
  e.preventDefault();
- cfg={url:$('#cUrl').value.trim(),key:$('#cKey').value.trim()};
+ cfg={url:DEFAULT_URL,key:$('#cKey').value.trim()};
  try{localStorage.setItem(LC,JSON.stringify(cfg))}catch(x){}
- if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(cfg.url)){say('URL은 https://script.google.com/... 로 시작하고 /exec 로 끝나야 해요.');return}
  say('연결하는 중…',true);
  call({action:'list'}).then(()=>{say('연결됐어요. 시트와 동기화 중이에요.',true);$('#rName').value=room}).catch(x=>say(why(x)));
 });
