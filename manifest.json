@@ -1,0 +1,9 @@
+{
+  "name": "회의실 도어 사인",
+  "short_name": "도어 사인",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0a7d4f",
+  "theme_color": "#0a7d4f",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}

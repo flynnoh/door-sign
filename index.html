@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>회의실 도어 사인</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#0a7d4f">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--free:#0a7d4f;--soon:#c97a00;--busy:#c8102e;--sh:#fff;--sh2:#f1f1ee;--ink:#141414;--mute:#6b6b6b;--line:#e2e2dc}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--sh:#1b1b1b;--sh2:#262626;--ink:#f2f2f2;--mute:#a0a0a0;--line:#333}}
+:root[data-theme=dark]{--sh:#1b1b1b;--sh2:#262626;--ink:#f2f2f2;--mute:#a0a0a0;--line:#333}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;font:16px/1.45 Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;background:var(--free);color:#fff;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:background .6s}
+body.soon{background:var(--soon)}body.busy{background:var(--busy)}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#sign{height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 18px)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#room{font-size:clamp(22px,6.5vw,34px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+#clock{font-size:clamp(18px,5vw,26px);font-weight:600;font-variant-numeric:tabular-nums;opacity:.9;white-space:nowrap}
+#date{font-size:14px;opacity:.75;margin-top:4px}
+.mid{align-self:center}
+#word{font-size:clamp(52px,17vw,96px);font-weight:900;letter-spacing:-.04em;line-height:1}
+#title{font-size:clamp(20px,6vw,30px);font-weight:700;margin-top:14px;line-height:1.25;overflow-wrap:anywhere}
+#sub{font-size:clamp(16px,4.6vw,20px);opacity:.9;margin-top:6px;font-variant-numeric:tabular-nums}
+#bar{height:8px;background:rgba(255,255,255,.25);border-radius:4px;margin-top:18px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:#fff;border-radius:4px;transition:width 1s}
+.bot h2{font-size:14px;font-weight:600;opacity:.75;margin:0 0 6px}
+#next{list-style:none;margin:0;padding:0;border-top:1px solid rgba(255,255,255,.3)}
+#next li{display:grid;grid-template-columns:auto 1fr;gap:14px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.3);font-size:17px}
+#next b{font-variant-numeric:tabular-nums;font-weight:700}
+#next span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#next .none{display:block;opacity:.75}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:10px}
+#sync{font-size:13px;opacity:.7}
+#open{min-height:44px;padding:0 18px;border:2px solid rgba(255,255,255,.85);background:transparent;color:#fff;border-radius:22px;font-weight:700;cursor:pointer}
+#open:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (orientation:landscape) and (max-height:560px){
+ #sign{grid-template-columns:1.3fr 1fr;grid-template-rows:auto 1fr;column-gap:32px;padding-left:calc(env(safe-area-inset-left) + 22px);padding-right:calc(env(safe-area-inset-right) + 22px)}
+ .top{grid-column:1/-1}.bot{align-self:center}
+ #word{font-size:clamp(48px,11vw,84px)}
+}
+</style>
+<main id="sign">
+ <div>
+  <div class="top"><div id="room">회의실</div><div id="clock"></div></div>
+  <div id="date"></div>
+ </div>
+ <section class="mid" aria-live="polite">
+  <div id="word">사용 가능</div>
+  <div id="title"></div>
+  <div id="sub"></div>
+  <div id="bar" hidden><i></i></div>
+ </section>
+ <section class="bot">
+  <h2>다음 예약</h2>
+  <ul id="next"></ul>
+  <div class="foot"><span id="sync">이 기기에 저장</span><button id="open" type="button">예약 관리</button></div>
+ </section>
+</main>
+
+<style>
+#veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none}
+#veil.on{display:block}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--sh);color:var(--ink);border-radius:18px 18px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 24px)}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.hd h2{font-size:22px;margin:0;font-weight:800}
+#sheet h3{font-size:15px;margin:22px 0 8px;color:var(--mute);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 0}
+#sheet input{width:100%;min-height:44px;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sh2);color:var(--ink)}
+#sheet label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.b{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--sh2);color:var(--ink);font-weight:700;cursor:pointer}
+.b.go{background:var(--free);color:#fff}.b.stop{background:var(--busy);color:#fff}
+.b:disabled{opacity:.4;cursor:default}
+.b:focus-visible,#sheet input:focus-visible{outline:3px solid #2a6ff0;outline-offset:1px}
+#msg{min-height:20px;font-size:14px;margin-top:10px;color:var(--busy);font-weight:600}
+#msg.ok{color:var(--free)}
+#list{list-style:none;margin:0;padding:0}
+#list li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#list .t{font-weight:700;font-variant-numeric:tabular-nums}
+#list .n{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+#list .empty{display:block;color:var(--mute)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.f .w{grid-column:1/-1}
+</style>
+<div id="veil">
+ <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="hd"><h2 id="shT">예약 관리</h2><button class="b" id="close" type="button">닫기</button></div>
+  <div id="msg" role="status"></div>
+
+  <h3>지금 바로 사용</h3>
+  <input id="qTitle" placeholder="회의 제목 (비워두면 '회의 중')" maxlength="60">
+  <div class="row" style="margin-top:8px" id="quick">
+   <button class="b go" data-m="15" type="button">15분</button>
+   <button class="b go" data-m="30" type="button">30분</button>
+   <button class="b go" data-m="60" type="button">1시간</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+   <button class="b" id="ext" type="button">15분 연장</button>
+   <button class="b stop" id="end" type="button">지금 종료</button>
+  </div>
+
+  <h3>예약 추가</h3>
+  <form id="add" class="f">
+   <div class="w"><label for="aTitle">제목</label><input id="aTitle" required maxlength="60" placeholder="주간 팀 회의"></div>
+   <div class="w"><label for="aHost">예약자</label><input id="aHost" maxlength="40" placeholder="선택"></div>
+   <div class="w"><label for="aDate">날짜</label><input id="aDate" type="date" required></div>
+   <div><label for="aS">시작</label><input id="aS" type="time" required step="300"></div>
+   <div><label for="aE">종료</label><input id="aE" type="time" required step="300"></div>
+   <button class="b go w" type="submit">예약 추가</button>
+  </form>
+
+  <h3>예정된 예약</h3>
+  <ul id="list"></ul>
+
+  <h3>연결 설정</h3>
+  <form id="cfg" class="f">
+   <div class="w"><label for="cUrl">Apps Script 웹 앱 URL</label><input id="cUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" autocapitalize="off"></div>
+   <div class="w"><label for="cKey">비밀 키</label><input id="cKey" type="password" autocomplete="off" autocapitalize="off"></div>
+   <button class="b w" type="submit">저장하고 연결</button>
+  </form>
+
+  <h3>회의실 이름</h3>
+  <div class="row"><input id="rName" maxlength="40"><button class="b" id="rSave" type="button" style="flex:0 0 auto">저장</button></div>
+ </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+const parse=s=>{const p=s.split('T'),a=p[0].split('-').map(Number),b=p[1].split(':').map(Number);return new Date(a[0],a[1]-1,a[2],b[0],b[1])};
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const DAYS=['일','월','화','수','목','금','토'];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sameDay=(a,b)=>a.toDateString()===b.toDateString();
+const dayLabel=(d,now)=>sameDay(d,now)?'':((d.getMonth()+1)+'/'+d.getDate()+'('+DAYS[d.getDay()]+') ');
+const LS='doorsign.v2',LC='doorsign.cfg';
+let items=[],room='회의실',arm=null,cfg={url:'',key:''},last=null,ok=false,busy=0;
+
+try{const o=JSON.parse(localStorage.getItem(LS)||'{}');items=o.items||[];room=o.room||room;last=o.last?new Date(o.last):null}catch(e){}
+try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(LC)||'{}'))}catch(e){}
+const cache=()=>{try{localStorage.setItem(LS,JSON.stringify({items:items,room:room,last:last&&last.getTime()}))}catch(e){}};
+
+/* Google Sheets (Apps Script) data layer */
+async function call(body){
+ if(!cfg.url)throw new Error('setup');
+ busy++;
+ try{
+  const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:cfg.key},body))});
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error||'err');
+  items=j.items||[];room=j.room||room;last=new Date();ok=true;cache();
+  return j;
+ }catch(e){ok=false;throw e}
+ finally{busy--;render()}
+}
+function sync(){if(cfg.url&&!busy)call({action:'list'}).catch(()=>{})}
+function why(e){
+ const m=e&&e.message;
+ return m==='key'?'비밀 키가 맞지 않아요.':m==='setup'?'연결 설정을 먼저 해 주세요.':'시트에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.';
+}
+function put(it,isNew){
+ items=items.filter(i=>i.id!==it.id).concat(it);render();
+ call(Object.assign({action:isNew?'add':'update'},it)).catch(e=>{say(why(e));sync()});
+}
+function del(id){
+ items=items.filter(i=>i.id!==id);render();
+ call({action:'delete',id:id}).catch(e=>{say(why(e));sync()});
+}
+function setRoom(n){
+ room=n;render();
+ call({action:'room',name:n}).catch(e=>say(why(e)));
+}
+function say(t,good){const m=$('#msg');m.textContent=t;m.className=good?'ok':'';clearTimeout(say.t);say.t=setTimeout(()=>{m.textContent=''},5000)}
+
+function state(now){
+ const list=items.filter(i=>parse(i.end)>now).sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0);
+ const cur=list.find(i=>parse(i.start)<=now);
+ return{list:list,cur:cur,next:list.filter(i=>parse(i.start)>now)};
+}
+const clash=(s,e,skip)=>items.find(i=>i.id!==skip&&i.start<e&&i.end>s);
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function render(){
+ const now=new Date(),st=state(now),b=document.body;
+ $('#room').textContent=room;
+ $('#clock').textContent=hm(now);
+ $('#date').textContent=(now.getMonth()+1)+'월 '+now.getDate()+'일 '+DAYS[now.getDay()]+'요일';
+ const bar=$('#bar');
+ const soon=!st.cur&&!!st.next[0]&&(parse(st.next[0].start)-now)<=10*60000;
+ b.className=st.cur?'busy':soon?'soon':'';
+ if(st.cur){
+  const s=parse(st.cur.start),e=parse(st.cur.end),left=Math.max(1,Math.ceil((e-now)/60000));
+  $('#word').textContent='회의 중';
+  $('#title').textContent=st.cur.title+(st.cur.host?' · '+st.cur.host:'');
+  $('#sub').textContent=hm(s)+' – '+hm(e)+' · '+(left>=60?Math.floor(left/60)+'시간 '+(left%60?left%60+'분 ':''):left+'분 ')+'남음';
+  bar.hidden=false;bar.firstElementChild.style.width=Math.min(100,Math.max(0,(now-s)/(e-s)*100))+'%';
+ }else if(soon){
+  const n=st.next[0],m=Math.max(1,Math.ceil((parse(n.start)-now)/60000));
+  $('#word').textContent='곧 시작';
+  $('#title').textContent=n.title;
+  $('#sub').textContent=m+'분 뒤 '+hm(parse(n.start))+' 시작';
+  bar.hidden=true;
+ }else{
+  $('#word').textContent='사용 가능';
+  const n=st.next[0];
+  $('#title').textContent=n&&sameDay(parse(n.start),now)?hm(parse(n.start))+'까지 비어 있어요':'오늘은 예약이 없어요';
+  $('#sub').textContent='';
+  bar.hidden=true;
+ }
+ const up=st.next.slice(soon?1:0,soon?4:3);
+ $('#next').innerHTML=up.length?up.map(i=>{const s=parse(i.start);return '<li><b>'+esc(dayLabel(s,now)+hm(s)+'–'+hm(parse(i.end)))+'</b><span>'+esc(i.title)+'</span></li>'}).join(''):'<li><span class="none">예정된 예약 없음</span></li>';
+ $('#sync').textContent=!cfg.url?'연결 설정 필요':ok?'동기화됨 · '+hm(last):last?'연결 안 됨 · 마지막 '+hm(last):'연결 중…';
+
+ if($('#veil').classList.contains('on')){
+  $('#ext').disabled=$('#end').disabled=!st.cur;
+  for(const q of document.querySelectorAll('#quick button'))q.disabled=!!st.cur;
+  $('#list').innerHTML=st.list.length?st.list.map(i=>{const s=parse(i.start);return '<li><div><div class="t">'+esc(dayLabel(s,now)+hm(s)+' – '+hm(parse(i.end)))+'</div><div class="n">'+esc(i.title)+(i.host?' · '+esc(i.host):'')+'</div></div><button class="b" type="button" data-del="'+esc(i.id)+'">'+(arm===i.id?'정말 삭제':'삭제')+'</button></li>'}).join(''):'<li><span class="empty">예약이 없어요</span></li>';
+ }
+}
+
+function openSheet(){
+ const now=new Date(),s=new Date(now);s.setMinutes(now.getMinutes()<30?30:60,0,0);const e=new Date(s.getTime()+3600000);
+ $('#aDate').value=key(s).slice(0,10);$('#aS').value=hm(s);$('#aE').value=hm(e);
+ $('#rName').value=room;$('#cUrl').value=cfg.url;$('#cKey').value=cfg.key;arm=null;
+ $('#veil').classList.add('on');render();
+ if(!cfg.url)say('먼저 아래 연결 설정에 Apps Script URL과 비밀 키를 넣어 주세요.');
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(x){}
+}
+$('#open').addEventListener('click',openSheet);
+$('#close').addEventListener('click',()=>$('#veil').classList.remove('on'));
+$('#veil').addEventListener('click',e=>{if(e.target.id==='veil')$('#veil').classList.remove('on')});
+
+$('#quick').addEventListener('click',e=>{
+ const m=+e.target.dataset.m;if(!m)return;
+ const now=new Date();now.setSeconds(0,0);
+ let end=new Date(now.getTime()+m*60000);
+ const n=state(now).next[0];let cut=false;
+ if(n&&parse(n.start)<end){end=parse(n.start);cut=true}
+ if(end-now<5*60000){say('다음 예약이 곧 시작해서 지금은 잡을 수 없어요.');return}
+ put({id:nid(),title:$('#qTitle').value.trim()||'회의 중',host:'',start:key(now),end:key(end)},true);
+ $('#qTitle').value='';
+ say(cut?'다음 예약 때문에 '+hm(end)+'까지만 잡았어요.':hm(end)+'까지 사용으로 표시했어요.',!cut);
+});
+$('#ext').addEventListener('click',()=>{
+ const st=state(new Date());if(!st.cur)return;
+ const e=new Date(parse(st.cur.end).getTime()+15*60000),ek=key(e);
+ if(clash(st.cur.end,ek,st.cur.id)){say('다음 예약과 겹쳐서 연장할 수 없어요.');return}
+ put(Object.assign({},st.cur,{end:ek}));say(hm(e)+'까지 연장했어요.',true);
+});
+$('#end').addEventListener('click',()=>{
+ const now=new Date(),st=state(now);if(!st.cur)return;
+ if(key(now)<=st.cur.start)del(st.cur.id);else put(Object.assign({},st.cur,{end:key(now)}));
+ say('회의를 종료했어요.',true);
+});
+$('#add').addEventListener('submit',e=>{
+ e.preventDefault();
+ const d=$('#aDate').value,s=d+'T'+$('#aS').value,en=d+'T'+$('#aE').value;
+ if(en<=s){say('종료 시간이 시작보다 늦어야 해요.');return}
+ if(parse(en)<=new Date()){say('이미 지난 시간이에요.');return}
+ const c=clash(s,en);
+ if(c){say('"'+c.title+'" ('+hm(parse(c.start))+'–'+hm(parse(c.end))+') 예약과 겹쳐요.');return}
+ put({id:nid(),title:$('#aTitle').value.trim(),host:$('#aHost').value.trim(),start:s,end:en},true);
+ $('#aTitle').value='';$('#aHost').value='';
+ say('예약을 추가했어요.',true);
+});
+$('#list').addEventListener('click',e=>{
+ const id=e.target.dataset&&e.target.dataset.del;if(!id)return;
+ if(arm===id){arm=null;del(id);say('삭제했어요.',true)}else{arm=id;render()}
+});
+$('#rSave').addEventListener('click',()=>{const n=$('#rName').value.trim();if(n){setRoom(n);say('이름을 바꿨어요.',true)}});
+$('#cfg').addEventListener('submit',e=>{
+ e.preventDefault();
+ cfg={url:$('#cUrl').value.trim(),key:$('#cKey').value.trim()};
+ try{localStorage.setItem(LC,JSON.stringify(cfg))}catch(x){}
+ if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(cfg.url)){say('URL은 https://script.google.com/... 로 시작하고 /exec 로 끝나야 해요.');return}
+ say('연결하는 중…',true);
+ call({action:'list'}).then(()=>{say('연결됐어요. 시트와 동기화 중이에요.',true);$('#rName').value=room}).catch(x=>say(why(x)));
+});
+
+render();
+setInterval(render,10000);
+setInterval(sync,60000);
+sync();
+if(!cfg.url)openSheet();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
+}
+</script>
+</body>
+</html>
