@@ -132,7 +132,7 @@ button,input{font:inherit}
 
 <script>
 window.onerror=function(m){var e=document.getElementById('sync');if(e)e.textContent='오류: '+m};
-{
+(function(){
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
@@ -282,7 +282,7 @@ setInterval(render,10000);
 setInterval(sync,60000);
 sync();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
-}
+})();
 </script>
 </body>
 </html>
