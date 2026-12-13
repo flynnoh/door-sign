@@ -149,10 +149,11 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const sameDay=(a,b)=>a.toDateString()===b.toDateString();
 const dayLabel=(d,now)=>sameDay(d,now)?'':((d.getMonth()+1)+'/'+d.getDate()+'('+DAYS[d.getDay()]+') ');
 const LS='doorsign.v2',LC='doorsign.cfg';
-let items=[],room='회의실',arm=null,cfg={url:'',key:''},last=null,ok=false,busy=0;
+const DEFAULT_URL='https://script.google.com/macros/s/AKfycbyLwjOjZezg3uORtGrh9wXjt1HQHTISByeh9yJrL3SaML2e8ycA-2vdV9pzqEbq-FJr/exec';
+let items=[],room='회의실',arm=null,cfg={url:DEFAULT_URL,key:''},last=null,ok=false,busy=0;
 
 try{const o=JSON.parse(localStorage.getItem(LS)||'{}');items=o.items||[];room=o.room||room;last=o.last?new Date(o.last):null}catch(e){}
-try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(LC)||'{}'))}catch(e){}
+try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(LC)||'{}'));if(!cfg.url)cfg.url=DEFAULT_URL}catch(e){}
 const cache=()=>{try{localStorage.setItem(LS,JSON.stringify({items:items,room:room,last:last&&last.getTime()}))}catch(e){}};
 
 /* Google Sheets (Apps Script) data layer */
@@ -168,7 +169,7 @@ async function call(body){
  }catch(e){ok=false;throw e}
  finally{busy--;render()}
 }
-function sync(){if(cfg.url&&!busy)call({action:'list'}).catch(()=>{})}
+function sync(){if(cfg.url&&cfg.key&&!busy)call({action:'list'}).catch(()=>{})}
 function why(e){
  const m=e&&e.message;
  return m==='key'?'비밀 키가 맞지 않아요.':m==='setup'?'연결 설정을 먼저 해 주세요.':'시트에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.';
@@ -224,7 +225,7 @@ function render(){
  }
  const up=st.next.slice(soon?1:0,soon?4:3);
  $('#next').innerHTML=up.length?up.map(i=>{const s=parse(i.start);return '<li><b>'+esc(dayLabel(s,now)+hm(s)+'–'+hm(parse(i.end)))+'</b><span>'+esc(i.title)+'</span></li>'}).join(''):'<li><span class="none">예정된 예약 없음</span></li>';
- $('#sync').textContent=!cfg.url?'연결 설정 필요':ok?'동기화됨 · '+hm(last):last?'연결 안 됨 · 마지막 '+hm(last):'연결 중…';
+ $('#sync').textContent=!cfg.key?'비밀 키 입력 필요':ok?'동기화됨 · '+hm(last):last?'연결 안 됨 · 마지막 '+hm(last):'연결 중…';
 
  if($('#veil').classList.contains('on')){
   $('#ext').disabled=$('#end').disabled=!st.cur;
@@ -238,7 +239,7 @@ function openSheet(){
  $('#aDate').value=key(s).slice(0,10);$('#aS').value=hm(s);$('#aE').value=hm(e);
  $('#rName').value=room;$('#cUrl').value=cfg.url;$('#cKey').value=cfg.key;arm=null;
  $('#veil').classList.add('on');render();
- if(!cfg.url)say('먼저 아래 연결 설정에 Apps Script URL과 비밀 키를 넣어 주세요.');
+ if(!cfg.key)say('먼저 아래 연결 설정에 비밀 키를 넣어 주세요.');
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(x){}
 }
 $('#open').addEventListener('click',openSheet);
@@ -296,7 +297,7 @@ render();
 setInterval(render,10000);
 setInterval(sync,60000);
 sync();
-if(!cfg.url)openSheet();
+if(!cfg.key)openSheet();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync()}});
 }
 </script>
